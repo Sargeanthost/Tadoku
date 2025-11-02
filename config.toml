@@ -1,0 +1,3 @@
+[app]
+tadoku_url = "https://tadoku.org/japanese/book-search/"
+save_path = "~/Documents/Tadoku"

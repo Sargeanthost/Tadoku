@@ -100,19 +100,6 @@ class TadokuDownloader:
         return books
 
     def _get_suggested_filename(self, response: httpx.Response) -> str | None:
-        content_disposition = response.headers.get("Content-Disposition")
-
-        if content_disposition:
-            msg = Message()
-            msg["Content-Disposition"] = content_disposition
-
-            filename = msg.get_param("filename*", header="Content-Disposition")
-            if filename is None:
-                filename = msg.get_param("filename", header="Content-Disposition")
-
-            if filename:
-                return filename.strip("\"'")
-
         final_url_path = urlparse(str(response.url)).path
         if final_url_path:
             path_filename = Path(final_url_path).name

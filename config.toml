@@ -1,3 +1,4 @@
 [app]
-tadoku_url = "https://tadoku.org/japanese/book-search/"
+# Free book, sorted by newest to oldest
+tadoku_url = "https://tadoku.org/japanese/book-search/?kind%5B%5D=060&order=register_desc"
 save_path = "~/Documents/Tadoku"

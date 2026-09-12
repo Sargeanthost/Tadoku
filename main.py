@@ -1,12 +1,12 @@
-import tomllib
 import argparse
-from pathlib import Path
-import httpx
-from lxml import html
 from dataclasses import dataclass
-from urllib.parse import urlparse
-from email.message import Message
+from pathlib import Path
 from time import sleep
+from urllib.parse import urlparse
+
+import httpx
+import tomllib
+from lxml import html
 
 
 @dataclass
@@ -31,6 +31,7 @@ class TadokuDownloader:
                 "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
             },
             timeout=10.0,
+            follow_redirects=True,
         )
 
     def _init_saveoff(self, save_path: str):
@@ -51,25 +52,26 @@ class TadokuDownloader:
             '//div[not(@style)]/div[@class="wp-pagenavi"]/span[@class="pages"]'
         )
         if not nav_node:
-            raise Exception("Not able to paginate")
+            raise RuntimeError("Not able to paginate")
         nav_node = nav_node[0]
         assert isinstance(nav_node, html.HtmlElement)
         span_text = nav_node.text
         if not span_text:
-            raise Exception("Not able to paginate")
+            raise RuntimeError("Not able to paginate")
 
         pages = int(span_text.split("/")[-1].strip())
         if pages < 1:
-            raise Exception("Not able to paginate")
+            raise RuntimeError("Not able to paginate")
         return pages
 
-    def _get_book_links(self, page: str):
+    def _get_book_links(self, page: str) -> list[Book]:
         tree = html.fromstring(page)
         book_paths: list[html.HtmlElement] = tree.xpath(
             '//section[@id="results"]/div[@class="row"][2]/div'
         )
         if not book_paths:
-            raise Exception("Unable to parse books from a page")
+            raise RuntimeError("Unable to parse books from a page")
+
         books = []
         for book in book_paths:
             level_el = book.xpath(
@@ -81,12 +83,12 @@ class TadokuDownloader:
                 print("A book did not have a pdf available")
                 continue
 
-            level = level_el[0].attrib["title"].strip()
-            link = link_el[0].attrib["href"].strip()
+            level: str = level_el[0].attrib["title"].strip()
+            link: str = link_el[0].attrib["href"].strip()
             books.append(Book(level, link))
         return books
 
-    def _get_books_by_level(self):
+    def _get_books_by_level(self) -> list:
         books = []
 
         for page in range(1, self._get_num_pages() + 1):
@@ -110,7 +112,7 @@ class TadokuDownloader:
 
         return None
 
-    def _save(self, books: list[Book]):
+    def _save(self, books: list[Book]) -> None:
         def get_pdf_link(page: str):
             """Gets a book link from a book's page"""
             tree = html.fromstring(page)
@@ -133,7 +135,6 @@ class TadokuDownloader:
         def save_no_logging(pdf_link: str, level: str):
             with self.client.stream("GET", pdf_link, timeout=60.0) as resp:
                 resp.raise_for_status()
-                print(f"GETting {pdf_link}")
                 filename = self._get_suggested_filename(resp)
                 if filename is None:
                     print(f"Could not save {resp.request.url}.")
@@ -141,9 +142,9 @@ class TadokuDownloader:
                 parent_dir = self.root_save_path / level
                 parent_dir.mkdir(parents=True, exist_ok=True)
                 filename = parent_dir / filename
+                print(f"Downloading: {pdf_link}")
                 with open(filename, "wb+") as f:
-                    for chunk in resp.iter_bytes():
-                        f.write(chunk)
+                    f.writelines(resp.iter_bytes())
                 print(f"Saved {filename}")
 
         book_len = len(books)
